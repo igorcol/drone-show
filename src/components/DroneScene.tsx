@@ -11,7 +11,7 @@ import { Trajectory } from '@/simulation/Trajectory'
 import { FormationType, generateFormation } from '@/simulation/Formation'
 import { assignDronesToFormation } from '@/simulation/AssignmentEngine'
 import { SimulationState } from '@/types/simulation.types'
-import SimControls from '@/simulation/SimControls' 
+import SimControls from '@/simulation/SimControls'
 
 const DURATION = 3
 const DRONE_COUNT = 9
@@ -112,9 +112,11 @@ export default function DroneScene() {
 
       <SimControls
         isPlaying={simState.isPlaying}
+        progress={simState.progress}
         onPlay={() => engineRef.current?.play()}
         onPause={() => engineRef.current?.pause()}
         onReset={() => engineRef.current?.reset()}
+        onSeek={(progress) => engineRef.current?.seekTo(progress)}
       />
     </div>
   )
