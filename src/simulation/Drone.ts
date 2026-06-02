@@ -1,4 +1,4 @@
-// Entidade drone — encapsula mesh, luz e movimento. Recebe uma Trajectory e se posiciona dado um progresso 0–1.
+// Entidade drone . encapsula mesh, luz e movimento. Recebe uma Trajectory e se posiciona dado um progresso 0–1.
 
 import * as THREE from 'three'
 import { DroneConfig } from '@/types/simulation.types'
@@ -8,7 +8,7 @@ export class Drone {
   readonly id: string
   private readonly mesh: THREE.Mesh
   private readonly light: THREE.PointLight
-  readonly trajectory: Trajectory
+  private trajectory: Trajectory
 
   constructor(config: DroneConfig, trajectory: Trajectory) {
     this.id = config.id
@@ -50,6 +50,16 @@ export class Drone {
     const start = this.trajectory.getStartPosition()
     this.mesh.position.copy(start)
     this.light.position.copy(start)
+  }
+
+  // retorna posição atual do mesh na cena
+  getCurrentPosition(): THREE.Vector3 {
+    return this.mesh.position.clone()
+  }
+
+  // substitui trajetória . usado pelo engine em transições de formação
+  setTrajectory(trajectory: Trajectory): void {
+    this.trajectory = trajectory
   }
 
   dispose(): void {

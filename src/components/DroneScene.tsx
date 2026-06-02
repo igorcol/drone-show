@@ -1,4 +1,4 @@
-// Componente principal da simulação. Monta a cena, instancia os drones e conecta a UI. Ponto de entrada do simulador.
+// Componente principal da simulação — monta a cena, instancia os drones e conecta a UI. Ponto de entrada do simulador.
 
 'use client'
 
@@ -8,98 +8,114 @@ import { createSceneSetup, handleResize } from '@/simulation/SceneSetup'
 import { SimulationEngine } from '@/simulation/SimulationEngine'
 import { Drone } from '@/simulation/Drone'
 import { Trajectory } from '@/simulation/Trajectory'
+import { FormationType, generateFormation } from '@/simulation/Formation'
+import { assignDronesToFormation } from '@/simulation/AssignmentEngine'
 import { SimulationState } from '@/types/simulation.types'
-import SimControls from '@/simulation/SimControls'
+import SimControls from '@/simulation/SimControls' 
 
 const DURATION = 3
+const DRONE_COUNT = 9
 
-const DRONE_CONFIGS = [
-    {
-        id: 'drone-1',
-        startPosition: new THREE.Vector3(-6, 2, -2),
-        endPosition: new THREE.Vector3(6, 2, -2),
-        color: 0xffffff,
-    },
-    {
-        id: 'drone-2',
-        startPosition: new THREE.Vector3(-6, 3, 0),
-        endPosition: new THREE.Vector3(6, 1, 0),
-        color: 0x00ffff,
-    },
-    {
-        id: 'drone-3',
-        startPosition: new THREE.Vector3(-6, 1, 2),
-        endPosition: new THREE.Vector3(6, 3, 2),
-        color: 0xff44ff,
-    },
-    {
-        id: 'drone-4',
-        startPosition: new THREE.Vector3(0, 4, -4),
-        endPosition: new THREE.Vector3(0, 1, 4),
-        color: 0xffff00,
-    },
-    {
-        id: 'drone-5',
-        startPosition: new THREE.Vector3(-4, 2, -4),
-        endPosition: new THREE.Vector3(4, 2, 4),
-        color: 0xff8800,
-    },
+const INITIAL_POSITIONS = Array.from({ length: DRONE_COUNT }, (_, i) => ({
+  id: `drone-${i + 1}`,
+  startPosition: new THREE.Vector3(
+    (Math.random() - 0.5) * 10,
+    Math.random() * 3 + 1,
+    (Math.random() - 0.5) * 10
+  ),
+  color: new THREE.Color().setHSL(i / DRONE_COUNT, 1, 0.6).getHex(),
+}))
+
+const FORMATIONS: { label: string; type: FormationType }[] = [
+  { label: 'Círculo', type: 'circle' },
+  { label: 'Linha', type: 'line' },
+  { label: 'Grid', type: 'grid' },
 ]
 
 export default function DroneScene() {
-    const mountRef = useRef<HTMLDivElement>(null)
-    const engineRef = useRef<SimulationEngine | null>(null)
-    const [simState, setSimState] = useState<SimulationState>({
-        isPlaying: false,
-        progress: 0,
-        duration: DURATION,
+  const mountRef = useRef<HTMLDivElement>(null)
+  const engineRef = useRef<SimulationEngine | null>(null)
+  const [simState, setSimState] = useState<SimulationState>({
+    isPlaying: false,
+    progress: 0,
+    duration: DURATION,
+  })
+  const [activeFormation, setActiveFormation] = useState<FormationType | null>(null)
+
+  useEffect(() => {
+    if (!mountRef.current) return
+
+    const { scene, camera, renderer, controls } = createSceneSetup(mountRef.current)
+
+    const engine = new SimulationEngine({
+      scene,
+      camera,
+      renderer,
+      controls,
+      duration: DURATION,
+      onStateChange: setSimState,
     })
 
-    useEffect(() => {
-        if (!mountRef.current) return
+    INITIAL_POSITIONS.forEach(config => {
+      const endPosition = config.startPosition.clone().add(new THREE.Vector3(2, 0, 0))
+      const trajectory = new Trajectory(config.startPosition, endPosition, DURATION)
+      const drone = new Drone(config, trajectory)
+      engine.addDrone(drone)
+    })
 
-        const { scene, camera, renderer, controls } = createSceneSetup(mountRef.current)
+    engine.start()
+    engineRef.current = engine
 
-        const engine = new SimulationEngine({
-            scene,
-            camera,
-            renderer,
-            controls,
-            duration: DURATION,
-            onStateChange: setSimState,
-        })
+    const onResize = () => handleResize(camera, renderer)
+    window.addEventListener('resize', onResize)
 
-        DRONE_CONFIGS.forEach(config => {
-            const trajectory = new Trajectory(config.startPosition, config.endPosition, DURATION)
-            trajectory.addVisualsToScene(scene)
-            const drone = new Drone(config, trajectory)
-            engine.addDrone(drone)
-        })
+    return () => {
+      window.removeEventListener('resize', onResize)
+      engine.dispose()
+      renderer.dispose()
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      mountRef.current?.removeChild(renderer.domElement)
+    }
+  }, [])
 
-        engine.start()
-        engineRef.current = engine
+  const handleFormation = (type: FormationType) => {
+    const engine = engineRef.current
+    if (!engine) return
 
-        const onResize = () => handleResize(camera, renderer)
-        window.addEventListener('resize', onResize)
+    const drones = engine.getDrones()
+    const targetPositions = generateFormation(type, drones.length)
+    const assignments = assignDronesToFormation(drones, targetPositions)
 
-        return () => {
-            window.removeEventListener('resize', onResize)
-            engine.dispose()
-            renderer.dispose()
-            // eslint-disable-next-line react-hooks/exhaustive-deps
-            mountRef.current?.removeChild(renderer.domElement)
-        }
-    }, [])
+    engine.transitionToFormation(assignments)
+    setActiveFormation(type)
+  }
 
-    return (
-        <div className="relative w-screen h-screen">
-            <div ref={mountRef} className="w-full h-full" />
-            <SimControls
-                isPlaying={simState.isPlaying}
-                onPlay={() => engineRef.current?.play()}
-                onPause={() => engineRef.current?.pause()}
-                onReset={() => engineRef.current?.reset()}
-            />
-        </div>
-    )
+  return (
+    <div className="relative w-screen h-screen">
+      <div ref={mountRef} className="w-full h-full" />
+
+      <div className="absolute top-6 left-1/2 -translate-x-1/2 flex gap-2">
+        {FORMATIONS.map(({ label, type }) => (
+          <button
+            key={type}
+            onClick={() => handleFormation(type)}
+            className={`px-5 py-2 text-sm rounded-md backdrop-blur-sm border transition-all
+              ${activeFormation === type
+                ? 'bg-white text-black border-white'
+                : 'bg-white/10 hover:bg-white/20 text-white border-white/10'
+              }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <SimControls
+        isPlaying={simState.isPlaying}
+        onPlay={() => engineRef.current?.play()}
+        onPause={() => engineRef.current?.pause()}
+        onReset={() => engineRef.current?.reset()}
+      />
+    </div>
+  )
 }

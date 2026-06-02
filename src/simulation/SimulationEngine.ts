@@ -1,8 +1,10 @@
-// Motor da simulação. Dono do loop de animação, clock e estado de playback. Coordena todos os drones.
+// Motor da simulação. Dono do loop de animação, clock e estado de playback. Coordena todos os drones e transições entre formações.
 
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { Drone } from './Drone'
+import { Trajectory } from './Trajectory'
+import { Assignment } from './AssignmentEngine'
 import { SimulationState } from '@/types/simulation.types'
 
 interface SimulationEngineConfig {
@@ -61,6 +63,20 @@ export class SimulationEngine {
     this.emitState()
   }
 
+  // atualiza trajetórias de todos os drones para a nova formação
+  transitionToFormation(assignments: Assignment[]): void {
+    this.isPlaying = false
+    this.progress = 0
+
+    assignments.forEach(({ drone, targetPosition }) => {
+      const currentPosition = drone.getCurrentPosition()
+      const trajectory = new Trajectory(currentPosition, targetPosition, this.duration)
+      drone.setTrajectory(trajectory)
+    })
+
+    this.emitState()
+  }
+
   start(): void {
     const animate = () => {
       this.animationId = requestAnimationFrame(animate)
@@ -81,6 +97,10 @@ export class SimulationEngine {
     }
 
     animate()
+  }
+
+  getDrones(): Drone[] {
+    return this.drones
   }
 
   dispose(): void {
