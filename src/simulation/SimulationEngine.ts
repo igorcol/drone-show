@@ -6,6 +6,7 @@ import { Drone } from "./Drone";
 import { Trajectory } from "./Trajectory";
 import { Assignment } from "./AssignmentEngine";
 import { SimulationState } from "@/types/simulation.types";
+import { detectCollisions, CollisionReport } from "./CollisionDetector";
 
 interface SimulationEngineConfig {
   renderer: THREE.WebGLRenderer;
@@ -14,6 +15,7 @@ interface SimulationEngineConfig {
   controls: OrbitControls;
   duration: number;
   onStateChange: (state: SimulationState) => void;
+  onCollisionReport: (report: CollisionReport) => void;
 }
 
 // easing: começa devagar, acelera no meio, desacelera no final
@@ -36,6 +38,7 @@ export class SimulationEngine {
   private animationId: number = 0;
 
   private assignmentLines: THREE.Line[] = [];
+  private readonly onCollisionReport: (report: CollisionReport) => void;
 
   constructor(config: SimulationEngineConfig) {
     this.renderer = config.renderer;
@@ -44,6 +47,7 @@ export class SimulationEngine {
     this.controls = config.controls;
     this.duration = config.duration;
     this.onStateChange = config.onStateChange;
+    this.onCollisionReport = config.onCollisionReport;
     this.clock = new THREE.Clock();
   }
 
@@ -54,7 +58,7 @@ export class SimulationEngine {
 
   play(): void {
     if (this.progress >= 1) return;
-    this.clearAssignmentLines(); 
+    this.clearAssignmentLines();
     this.isPlaying = true;
     this.emitState();
   }
@@ -96,6 +100,11 @@ export class SimulationEngine {
     });
 
     this.showAssignmentLines(assignments);
+
+    // roda detector após atribuir novas trajetórias
+    const report = detectCollisions(this.drones);
+    this.onCollisionReport(report);
+
     this.emitState();
   }
 

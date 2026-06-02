@@ -12,6 +12,7 @@ import { FormationType, generateFormation } from '@/simulation/Formation'
 import { assignDronesToFormation } from '@/simulation/AssignmentEngine'
 import { SimulationState } from '@/types/simulation.types'
 import SimControls from '@/simulation/SimControls'
+import { CollisionReport } from '@/simulation/CollisionDetector'
 
 const DURATION = 3
 const DRONE_COUNT = 9
@@ -41,6 +42,7 @@ export default function DroneScene() {
     duration: DURATION,
   })
   const [activeFormation, setActiveFormation] = useState<FormationType | null>(null)
+  const [collisionReport, setCollisionReport] = useState<CollisionReport | null>(null)
 
   useEffect(() => {
     if (!mountRef.current) return
@@ -54,6 +56,14 @@ export default function DroneScene() {
       controls,
       duration: DURATION,
       onStateChange: setSimState,
+      onCollisionReport: (report) => {
+        setCollisionReport(report)
+        const drones = engine.getDrones()
+        const conflictIds = new Set(
+          report.conflicts.flatMap(c => [c.droneIdA, c.droneIdB])
+        )
+        drones.forEach(drone => drone.setConflictState(conflictIds.has(drone.id)))
+      },
     })
 
     INITIAL_POSITIONS.forEach(config => {
@@ -109,6 +119,27 @@ export default function DroneScene() {
           </button>
         ))}
       </div>
+
+      {collisionReport && collisionReport.hasConflicts && (
+        <div className="absolute top-20 right-6 bg-red-950/80 border border-red-500/40 backdrop-blur-sm rounded-md p-4 w-64">
+          <p className="text-red-400 text-sm font-medium mb-2">
+            ⚠ {collisionReport.conflicts.length} conflito{collisionReport.conflicts.length > 1 ? 's' : ''} detectado{collisionReport.conflicts.length > 1 ? 's' : ''}
+          </p>
+          <div className="flex flex-col gap-1">
+            {collisionReport.conflicts.map((c, i) => (
+              <p key={i} className="text-red-300/70 text-xs">
+                {c.droneIdA} ↔ {c.droneIdB} · {Math.round(c.distance * 100) / 100}m · t={Math.round(c.timestamp * 100)}%
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {collisionReport && !collisionReport.hasConflicts && (
+        <div className="absolute top-20 right-6 bg-green-950/80 border border-green-500/40 backdrop-blur-sm rounded-md p-4 w-64">
+          <p className="text-green-400 text-sm font-medium">✓ Nenhum conflito detectado</p>
+        </div>
+      )}
 
       <SimControls
         isPlaying={simState.isPlaying}
