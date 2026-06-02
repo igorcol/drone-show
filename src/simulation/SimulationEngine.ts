@@ -1,4 +1,4 @@
-// Motor da simulação — dono do loop de animação, clock e estado de playback. Coordena todos os drones e transições entre formações.
+// Motor da simulação. dono do loop de animação, clock e estado de playback. Coordena todos os drones e transições entre formações.
 
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";

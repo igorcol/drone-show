@@ -1,4 +1,4 @@
-// Painel de debug top-left — toggles de visualização da simulação. Expansível conforme novas features de debug forem adicionadas.
+// Painel de debug top-left. toggles de visualização da simulação. Expansível conforme novas features de debug forem adicionadas.
 
 interface DebugPanelProps {
   showTrajectories: boolean
@@ -51,9 +51,8 @@ function DebugToggle({ label, active, onToggle }: DebugToggleProps) {
       onClick={onToggle}
       className="flex items-center gap-2 text-sm text-white/70 hover:text-white transition-colors text-left"
     >
-      <div className={`w-3 h-3 rounded-sm border transition-colors ${
-        active ? 'bg-white border-white' : 'bg-transparent border-white/30'
-      }`} />
+      <div className={`w-3 h-3 rounded-sm border transition-colors ${active ? 'bg-white border-white' : 'bg-transparent border-white/30'
+        }`} />
       {label}
     </button>
   )

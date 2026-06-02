@@ -1,4 +1,4 @@
-// Componente principal da simulação — monta a cena, instancia os drones e conecta a UI. Ponto de entrada do simulador.
+// Componente principal da simulação. monta a cena, instancia os drones e conecta a UI. Ponto de entrada do simulador.
 
 'use client'
 
