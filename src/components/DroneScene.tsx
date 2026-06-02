@@ -16,9 +16,33 @@ const DURATION = 3
 const DRONE_CONFIGS = [
     {
         id: 'drone-1',
-        startPosition: new THREE.Vector3(-5, 2, 0),
-        endPosition: new THREE.Vector3(5, 2, 0),
+        startPosition: new THREE.Vector3(-6, 2, -2),
+        endPosition: new THREE.Vector3(6, 2, -2),
         color: 0xffffff,
+    },
+    {
+        id: 'drone-2',
+        startPosition: new THREE.Vector3(-6, 3, 0),
+        endPosition: new THREE.Vector3(6, 1, 0),
+        color: 0x00ffff,
+    },
+    {
+        id: 'drone-3',
+        startPosition: new THREE.Vector3(-6, 1, 2),
+        endPosition: new THREE.Vector3(6, 3, 2),
+        color: 0xff44ff,
+    },
+    {
+        id: 'drone-4',
+        startPosition: new THREE.Vector3(0, 4, -4),
+        endPosition: new THREE.Vector3(0, 1, 4),
+        color: 0xffff00,
+    },
+    {
+        id: 'drone-5',
+        startPosition: new THREE.Vector3(-4, 2, -4),
+        endPosition: new THREE.Vector3(4, 2, 4),
+        color: 0xff8800,
     },
 ]
 
@@ -47,7 +71,7 @@ export default function DroneScene() {
 
         DRONE_CONFIGS.forEach(config => {
             const trajectory = new Trajectory(config.startPosition, config.endPosition, DURATION)
-            trajectory.addVisualsToScene(scene) 
+            trajectory.addVisualsToScene(scene)
             const drone = new Drone(config, trajectory)
             engine.addDrone(drone)
         })
