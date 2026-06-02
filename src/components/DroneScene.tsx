@@ -13,6 +13,7 @@ import { assignDronesToFormation } from '@/simulation/AssignmentEngine'
 import { SimulationState } from '@/types/simulation.types'
 import SimControls from '@/simulation/SimControls'
 import { CollisionReport } from '@/simulation/CollisionDetector'
+import DebugPanel from './DebugPanel'
 
 const DURATION = 3
 const DRONE_COUNT = 9
@@ -43,6 +44,9 @@ export default function DroneScene() {
   })
   const [activeFormation, setActiveFormation] = useState<FormationType | null>(null)
   const [collisionReport, setCollisionReport] = useState<CollisionReport | null>(null)
+
+  const [showTrajectories, setShowTrajectories] = useState(false)
+  const [showCollisionPoints, setShowCollisionPoints] = useState(false)
 
   useEffect(() => {
     if (!mountRef.current) return
@@ -100,6 +104,18 @@ export default function DroneScene() {
     setActiveFormation(type)
   }
 
+  const handleToggleTrajectories = () => {
+    const next = !showTrajectories
+    setShowTrajectories(next)
+    engineRef.current?.setTrajectoriesVisible(next)
+  }
+
+  const handleToggleCollisionPoints = () => {
+    const next = !showCollisionPoints
+    setShowCollisionPoints(next)
+    engineRef.current?.setCollisionPointsVisible(next)
+  }
+
   return (
     <div className="relative w-screen h-screen">
       <div ref={mountRef} className="w-full h-full" />
@@ -119,6 +135,13 @@ export default function DroneScene() {
           </button>
         ))}
       </div>
+
+      <DebugPanel
+        showTrajectories={showTrajectories}
+        showCollisionPoints={showCollisionPoints}
+        onToggleTrajectories={handleToggleTrajectories}
+        onToggleCollisionPoints={handleToggleCollisionPoints}
+      />
 
       {collisionReport && collisionReport.hasConflicts && (
         <div className="absolute top-20 right-6 bg-red-950/80 border border-red-500/40 backdrop-blur-sm rounded-md p-4 w-64">

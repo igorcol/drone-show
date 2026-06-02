@@ -1,12 +1,16 @@
-// Motor da simulação. Dono do loop de animação, clock e estado de playback. Coordena todos os drones e transições entre formações.
+// Motor da simulação — dono do loop de animação, clock e estado de playback. Coordena todos os drones e transições entre formações.
 
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Drone } from "./Drone";
 import { Trajectory } from "./Trajectory";
 import { Assignment } from "./AssignmentEngine";
+import {
+  Conflict,
+  CollisionReport,
+  detectCollisions,
+} from "./CollisionDetector";
 import { SimulationState } from "@/types/simulation.types";
-import { detectCollisions, CollisionReport } from "./CollisionDetector";
 
 interface SimulationEngineConfig {
   renderer: THREE.WebGLRenderer;
@@ -18,7 +22,6 @@ interface SimulationEngineConfig {
   onCollisionReport: (report: CollisionReport) => void;
 }
 
-// easing: começa devagar, acelera no meio, desacelera no final
 function smoothstep(t: number): number {
   return t * t * (3 - 2 * t);
 }
@@ -30,6 +33,7 @@ export class SimulationEngine {
   private readonly controls: OrbitControls;
   private readonly clock: THREE.Clock;
   private readonly onStateChange: (state: SimulationState) => void;
+  private readonly onCollisionReport: (report: CollisionReport) => void;
 
   private drones: Drone[] = [];
   private isPlaying: boolean = false;
@@ -38,7 +42,11 @@ export class SimulationEngine {
   private animationId: number = 0;
 
   private assignmentLines: THREE.Line[] = [];
-  private readonly onCollisionReport: (report: CollisionReport) => void;
+  private trajectoryObjects: THREE.Object3D[] = [];
+  private collisionMarkers: THREE.Mesh[] = [];
+  private trajectoriesVisible: boolean = false;
+  private collisionPointsVisible: boolean = false;
+  private lastReport: CollisionReport | null = null;
 
   constructor(config: SimulationEngineConfig) {
     this.renderer = config.renderer;
@@ -75,7 +83,6 @@ export class SimulationEngine {
     this.emitState();
   }
 
-  // move todos os drones para um momento específico sem precisar de play
   seekTo(progress: number): void {
     this.isPlaying = false;
     this.progress = Math.max(0, Math.min(1, progress));
@@ -84,10 +91,12 @@ export class SimulationEngine {
     this.emitState();
   }
 
-  // atualiza trajetórias de todos os drones para a nova formação
   transitionToFormation(assignments: Assignment[]): void {
     this.isPlaying = false;
     this.progress = 0;
+
+    this.clearTrajectoryLines();
+    this.clearCollisionMarkers();
 
     assignments.forEach(({ drone, targetPosition }) => {
       const currentPosition = drone.getCurrentPosition();
@@ -97,15 +106,61 @@ export class SimulationEngine {
         this.duration,
       );
       drone.setTrajectory(trajectory);
+
+      // guarda referência da linha pra toggle posterior
+      const objects = trajectory.addVisualsToScene(this.scene);
+      objects.forEach((obj) => {
+        obj.visible = this.trajectoriesVisible;
+        this.trajectoryObjects.push(obj);
+      });
     });
 
     this.showAssignmentLines(assignments);
 
-    // roda detector após atribuir novas trajetórias
     const report = detectCollisions(this.drones);
-    this.onCollisionReport(report);
+    this.lastReport = report;
 
+    // atualiza cor de cada drone conforme severidade
+    const conflictMap = new Map<string, "collision" | "warning">();
+    report.conflicts.forEach((c) => {
+      const existing = (id: string) => conflictMap.get(id);
+      const severity = c.severity;
+
+      // colisão tem prioridade sobre warning
+      if (!existing(c.droneIdA) || severity === "collision")
+        conflictMap.set(c.droneIdA, severity);
+      if (!existing(c.droneIdB) || severity === "collision")
+        conflictMap.set(c.droneIdB, severity);
+    });
+
+    this.drones.forEach((drone) => {
+      drone.setConflictState(conflictMap.get(drone.id) ?? null);
+    });
+
+    if (this.collisionPointsVisible) {
+      this.renderCollisionMarkers(report.conflicts);
+    }
+
+    this.onCollisionReport(report);
     this.emitState();
+  }
+
+  setTrajectoriesVisible(visible: boolean): void {
+    this.trajectoriesVisible = visible;
+    this.trajectoryObjects.forEach((obj) => (obj.visible = visible));
+  }
+
+  setCollisionPointsVisible(visible: boolean): void {
+    this.collisionPointsVisible = visible;
+    if (visible && this.lastReport) {
+      this.renderCollisionMarkers(this.lastReport.conflicts);
+    } else {
+      this.clearCollisionMarkers();
+    }
+  }
+
+  getDrones(): Drone[] {
+    return this.drones;
   }
 
   start(): void {
@@ -131,14 +186,33 @@ export class SimulationEngine {
     animate();
   }
 
-  getDrones(): Drone[] {
-    return this.drones;
+  dispose(): void {
+    cancelAnimationFrame(this.animationId);
+    this.clearAssignmentLines();
+    this.clearTrajectoryLines();
+    this.clearCollisionMarkers();
+    this.drones.forEach((drone) => {
+      drone.removeFromScene(this.scene);
+      drone.dispose();
+    });
   }
 
-  // mostra linhas de cada drone até seu destino — torna o assignment visível
-  showAssignmentLines(assignments: Assignment[]): void {
-    this.clearAssignmentLines();
+  private renderCollisionMarkers(conflicts: Conflict[]): void {
+    this.clearCollisionMarkers();
+    conflicts.forEach((conflict) => {
+      const color = conflict.severity === "collision" ? 0xff2222 : 0xff8800;
+      const marker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 12, 12),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6 }),
+      );
+      marker.position.copy(conflict.position);
+      this.scene.add(marker);
+      this.collisionMarkers.push(marker);
+    });
+  }
 
+  private showAssignmentLines(assignments: Assignment[]): void {
+    this.clearAssignmentLines();
     assignments.forEach(({ drone, targetPosition }) => {
       const points = [drone.getCurrentPosition(), targetPosition];
       const geo = new THREE.BufferGeometry().setFromPoints(points);
@@ -160,12 +234,24 @@ export class SimulationEngine {
     this.assignmentLines = [];
   }
 
-  dispose(): void {
-    cancelAnimationFrame(this.animationId);
-    this.drones.forEach((drone) => {
-      drone.removeFromScene(this.scene);
-      drone.dispose();
+  private clearTrajectoryLines(): void {
+    this.trajectoryObjects.forEach((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+        obj.geometry.dispose();
+        (obj.material as THREE.Material).dispose();
+      }
+      this.scene.remove(obj);
     });
+    this.trajectoryObjects = [];
+  }
+
+  private clearCollisionMarkers(): void {
+    this.collisionMarkers.forEach((marker) => {
+      marker.geometry.dispose();
+      (marker.material as THREE.Material).dispose();
+      this.scene.remove(marker);
+    });
+    this.collisionMarkers = [];
   }
 
   private emitState(): void {

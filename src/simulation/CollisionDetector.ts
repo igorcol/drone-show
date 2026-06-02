@@ -1,47 +1,54 @@
-// Detecta colisões entre trajetórias de drones. amostra N pontos no tempo e verifica separação mínima entre cada par. Roda antes do show, não durante.
+// Detecta colisões entre trajetórias de drones — dois níveis de severidade: colisão real e zona de perigo. Roda antes do show, não durante.
 
+import * as THREE from 'three'
 import { Drone } from './Drone'
+
+export type ConflictSeverity = 'collision' | 'warning'
 
 export interface Conflict {
   droneIdA: string
   droneIdB: string
-  timestamp: number  // progresso 0–1 onde ocorre o conflito
-  distance: number   // distância mínima detectada
+  timestamp: number
+  distance: number
+  severity: ConflictSeverity
+  position: THREE.Vector3  // ponto 3D onde ocorre o conflito
 }
 
 export interface CollisionReport {
   conflicts: Conflict[]
   hasConflicts: boolean
-  safetyBuffer: number
+  hasWarnings: boolean
+  collisionBuffer: number
+  warningBuffer: number
 }
 
-const SAFETY_BUFFER = 1.5  // metros de separação mínima
-const SAMPLE_COUNT = 60    // pontos amostrados por trajetória
+const COLLISION_BUFFER = 0.3  // colisão quase física
+const WARNING_BUFFER = 1.5    // violação do buffer de segurança real
+const SAMPLE_COUNT = 60
 
 export function detectCollisions(drones: Drone[]): CollisionReport {
   const conflicts: Conflict[] = []
 
-  // verifica cada par único de drones
   for (let i = 0; i < drones.length; i++) {
     for (let j = i + 1; j < drones.length; j++) {
-      const droneA = drones[i]
-      const droneB = drones[j]
-
-      const conflict = checkPair(droneA, droneB)
+      const conflict = checkPair(drones[i], drones[j])
       if (conflict) conflicts.push(conflict)
     }
   }
 
   return {
     conflicts,
-    hasConflicts: conflicts.length > 0,
-    safetyBuffer: SAFETY_BUFFER,
+    hasConflicts: conflicts.some(c => c.severity === 'collision'),
+    hasWarnings: conflicts.some(c => c.severity === 'warning'),
+    collisionBuffer: COLLISION_BUFFER,
+    warningBuffer: WARNING_BUFFER,
   }
 }
 
 function checkPair(droneA: Drone, droneB: Drone): Conflict | null {
   let minDistance = Infinity
   let conflictTimestamp = 0
+  let conflictPosition = new THREE.Vector3()
 
   for (let s = 0; s <= SAMPLE_COUNT; s++) {
     const t = s / SAMPLE_COUNT
@@ -52,15 +59,30 @@ function checkPair(droneA: Drone, droneB: Drone): Conflict | null {
     if (distance < minDistance) {
       minDistance = distance
       conflictTimestamp = t
+      // ponto médio entre os dois drones no momento do conflito
+      conflictPosition = new THREE.Vector3().lerpVectors(posA, posB, 0.5)
     }
   }
 
-  if (minDistance < SAFETY_BUFFER) {
+  if (minDistance < COLLISION_BUFFER) {
     return {
       droneIdA: droneA.id,
       droneIdB: droneB.id,
       timestamp: conflictTimestamp,
       distance: minDistance,
+      severity: 'collision',
+      position: conflictPosition,
+    }
+  }
+
+  if (minDistance < WARNING_BUFFER) {
+    return {
+      droneIdA: droneA.id,
+      droneIdB: droneB.id,
+      timestamp: conflictTimestamp,
+      distance: minDistance,
+      severity: 'warning',
+      position: conflictPosition,
     }
   }
 

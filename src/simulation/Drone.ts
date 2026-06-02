@@ -9,12 +9,11 @@ export class Drone {
   private readonly mesh: THREE.Mesh;
   private readonly light: THREE.PointLight;
   private trajectory: Trajectory;
-  private readonly originalColor: number
+  private readonly originalColor: number;
 
   constructor(config: DroneConfig, trajectory: Trajectory) {
     this.id = config.id;
     this.trajectory = trajectory;
-    
 
     this.mesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.15, 16, 16),
@@ -25,7 +24,7 @@ export class Drone {
       }),
     );
 
-    this.originalColor = (config.color as number) ?? 0xffffff
+    this.originalColor = (config.color as number) ?? 0xffffff;
     this.light = new THREE.PointLight(config.color ?? 0xffffff, 2, 5);
 
     const startPosition = trajectory.getStartPosition();
@@ -65,18 +64,20 @@ export class Drone {
     return this.trajectory.getPositionAt(progress);
   }
 
-  // marca drone como em conflito — vermelho pulsante
-  setConflictState(hasConflict: boolean): void {
+  // atualiza cor do drone baseado na severidade do conflito
+  setConflictState(severity: "collision" | "warning" | null): void {
     const material = this.mesh.material as THREE.MeshStandardMaterial;
-    if (hasConflict) {
-      material.color.setHex(0xff2222);
-      material.emissive.setHex(0xff2222);
-      this.light.color.setHex(0xff2222);
-    } else {
-      material.color.setHex(this.originalColor);
-      material.emissive.setHex(this.originalColor);
-      this.light.color.setHex(this.originalColor);
-    }
+
+    const color =
+      severity === "collision"
+        ? 0xff2222
+        : severity === "warning"
+          ? 0xff8800
+          : this.originalColor;
+
+    material.color.setHex(color);
+    material.emissive.setHex(color);
+    this.light.color.setHex(color);
   }
 
   // substitui trajetória . usado pelo engine em transições de formação
