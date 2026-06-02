@@ -62,11 +62,6 @@ export default function DroneScene() {
       onStateChange: setSimState,
       onCollisionReport: (report) => {
         setCollisionReport(report)
-        const drones = engine.getDrones()
-        const conflictIds = new Set(
-          report.conflicts.flatMap(c => [c.droneIdA, c.droneIdB])
-        )
-        drones.forEach(drone => drone.setConflictState(conflictIds.has(drone.id)))
       },
     })
 
