@@ -35,6 +35,8 @@ export class SimulationEngine {
   private readonly duration: number;
   private animationId: number = 0;
 
+  private assignmentLines: THREE.Line[] = [];
+
   constructor(config: SimulationEngineConfig) {
     this.renderer = config.renderer;
     this.scene = config.scene;
@@ -52,6 +54,7 @@ export class SimulationEngine {
 
   play(): void {
     if (this.progress >= 1) return;
+    this.clearAssignmentLines(); 
     this.isPlaying = true;
     this.emitState();
   }
@@ -92,6 +95,7 @@ export class SimulationEngine {
       drone.setTrajectory(trajectory);
     });
 
+    this.showAssignmentLines(assignments);
     this.emitState();
   }
 
@@ -120,6 +124,31 @@ export class SimulationEngine {
 
   getDrones(): Drone[] {
     return this.drones;
+  }
+
+  // mostra linhas de cada drone até seu destino — torna o assignment visível
+  showAssignmentLines(assignments: Assignment[]): void {
+    this.clearAssignmentLines();
+
+    assignments.forEach(({ drone, targetPosition }) => {
+      const points = [drone.getCurrentPosition(), targetPosition];
+      const geo = new THREE.BufferGeometry().setFromPoints(points);
+      const line = new THREE.Line(
+        geo,
+        new THREE.LineBasicMaterial({ color: 0x444444 }),
+      );
+      this.scene.add(line);
+      this.assignmentLines.push(line);
+    });
+  }
+
+  private clearAssignmentLines(): void {
+    this.assignmentLines.forEach((line) => {
+      line.geometry.dispose();
+      (line.material as THREE.Material).dispose();
+      this.scene.remove(line);
+    });
+    this.assignmentLines = [];
   }
 
   dispose(): void {

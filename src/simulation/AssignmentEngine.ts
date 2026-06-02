@@ -1,25 +1,43 @@
-// Distribui drones para posições de uma formação. Por índice agora (placeholder). Hungarian Algorithm entra na Fase 3 com Collision Detector.
+// Distribui drones para posições de uma formação usando Hungarian Algorithm.
+// minimiza distância total de voo e evita cruzamento de trajetórias.
 
-import * as THREE from 'three'
-import { Drone } from './Drone'
+import * as THREE from "three";
+import { Drone } from "./Drone";
+import { hungarianAlgorithm } from "./HungarianAlgorithm";
 
 export interface Assignment {
-  drone: Drone
-  targetPosition: THREE.Vector3
+  drone: Drone;
+  targetPosition: THREE.Vector3;
 }
 
 export function assignDronesToFormation(
   drones: Drone[],
-  targetPositions: THREE.Vector3[]
+  targetPositions: THREE.Vector3[],
 ): Assignment[] {
   if (drones.length !== targetPositions.length) {
-    throw new Error(`Mismatch: ${drones.length} drones, ${targetPositions.length} positions`)
+    throw new Error(
+      `Mismatch: ${drones.length} drones, ${targetPositions.length} positions`,
+    );
   }
 
-  // Placeholder. Assignment por índice direto
-  // substituir por Hungarian Algorithm na Fase 3
-  return drones.map((drone, i) => ({
-    drone,
-    targetPosition: targetPositions[i],
-  }))
+  // monta matriz de custos N×N. custo = distância euclidiana entre drone e posição
+  const costMatrix = drones.map((drone) => {
+    const current = drone.getCurrentPosition();
+    return targetPositions.map((target) => current.distanceTo(target));
+  });
+
+  const { assignments } = hungarianAlgorithm(costMatrix);
+
+  return drones.map((drone, i) => {
+    const assignedIndex = assignments[i];
+
+    if (assignedIndex === -1 || targetPositions[assignedIndex] === undefined) {
+      throw new Error(`Hungarian falhou em definir drone Id: ${drone.id}`);
+    }
+
+    return {
+      drone,
+      targetPosition: targetPositions[assignedIndex],
+    };
+  });
 }
