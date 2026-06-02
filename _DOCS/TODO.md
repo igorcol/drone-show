@@ -31,7 +31,7 @@ O que falta:
 Por que: é o núcleo técnico do produto. Não basta checar posições finais. dois drones podem colidir no meio da trajetória mesmo chegando em lugares diferentes. É o problema que justifica a plataforma existir.
 Como: para cada par de drones, amostra N pontos ao longo do tempo e verifica distância mínima. Se menor que o buffer: conflito. Roda antes do show, não durante. Output: lista de conflitos com timestamp e par de drones envolvidos.
 
-Fase 4. Formation Designer + Export
+=> Fase 4. Formation Designer + Export
 O que falta:
 → Importar SVG converte vetores em posições de drones
 → Keyframes + timeline múltiplas formações temporizadas em sequência
