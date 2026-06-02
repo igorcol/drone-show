@@ -45,8 +45,10 @@ export default function DroneScene() {
   const [activeFormation, setActiveFormation] = useState<FormationType | null>(null)
   const [collisionReport, setCollisionReport] = useState<CollisionReport | null>(null)
 
+  // Debug states
   const [showTrajectories, setShowTrajectories] = useState(false)
   const [showCollisionPoints, setShowCollisionPoints] = useState(false)
+  const [flatColors, setFlatColors] = useState(false)
 
   useEffect(() => {
     if (!mountRef.current) return
@@ -111,6 +113,12 @@ export default function DroneScene() {
     engineRef.current?.setCollisionPointsVisible(next)
   }
 
+  const handleToggleFlatColors = () => {
+    const next = !flatColors
+    setFlatColors(next)
+    engineRef.current?.setFlatColors(next)
+  }
+
   return (
     <div className="relative w-screen h-screen">
       <div ref={mountRef} className="w-full h-full" />
@@ -134,8 +142,10 @@ export default function DroneScene() {
       <DebugPanel
         showTrajectories={showTrajectories}
         showCollisionPoints={showCollisionPoints}
+        flatColors={flatColors}
         onToggleTrajectories={handleToggleTrajectories}
         onToggleCollisionPoints={handleToggleCollisionPoints}
+        onToggleFlatColors={handleToggleFlatColors}
       />
 
       {collisionReport && collisionReport.hasConflicts && (

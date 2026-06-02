@@ -159,6 +159,10 @@ export class SimulationEngine {
     }
   }
 
+  setFlatColors(flat: boolean): void {
+    this.drones.forEach((drone) => drone.setFlatMode(flat));
+  }
+
   getDrones(): Drone[] {
     return this.drones;
   }

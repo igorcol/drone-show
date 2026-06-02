@@ -3,15 +3,19 @@
 interface DebugPanelProps {
   showTrajectories: boolean
   showCollisionPoints: boolean
+  flatColors: boolean
   onToggleTrajectories: () => void
   onToggleCollisionPoints: () => void
+  onToggleFlatColors: () => void
 }
 
 export default function DebugPanel({
   showTrajectories,
   showCollisionPoints,
+  flatColors,
   onToggleTrajectories,
   onToggleCollisionPoints,
+  onToggleFlatColors,
 }: DebugPanelProps) {
   return (
     <div className="absolute top-6 left-6 bg-white/5 border border-white/10 backdrop-blur-sm rounded-md p-4 flex flex-col gap-2 min-w-48">
@@ -25,6 +29,11 @@ export default function DebugPanel({
         label="Show Collision Points"
         active={showCollisionPoints}
         onToggle={onToggleCollisionPoints}
+      />
+      <DebugToggle
+        label="Flat Colors"
+        active={flatColors}
+        onToggle={onToggleFlatColors}
       />
     </div>
   )
