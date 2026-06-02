@@ -1,0 +1,101 @@
+// Motor da simulação. Dono do loop de animação, clock e estado de playback. Coordena todos os drones.
+
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { Drone } from './Drone'
+import { SimulationState } from '@/types/simulation.types'
+
+interface SimulationEngineConfig {
+  renderer: THREE.WebGLRenderer
+  scene: THREE.Scene
+  camera: THREE.PerspectiveCamera
+  controls: OrbitControls
+  duration: number
+  onStateChange: (state: SimulationState) => void
+}
+
+export class SimulationEngine {
+  private readonly renderer: THREE.WebGLRenderer
+  private readonly scene: THREE.Scene
+  private readonly camera: THREE.PerspectiveCamera
+  private readonly controls: OrbitControls
+  private readonly clock: THREE.Clock
+  private readonly onStateChange: (state: SimulationState) => void
+
+  private drones: Drone[] = []
+  private isPlaying: boolean = false
+  private progress: number = 0
+  private readonly duration: number
+  private animationId: number = 0
+
+  constructor(config: SimulationEngineConfig) {
+    this.renderer = config.renderer
+    this.scene = config.scene
+    this.camera = config.camera
+    this.controls = config.controls
+    this.duration = config.duration
+    this.onStateChange = config.onStateChange
+    this.clock = new THREE.Clock()
+  }
+
+  addDrone(drone: Drone): void {
+    drone.addToScene(this.scene)
+    this.drones.push(drone)
+  }
+
+  play(): void {
+    if (this.progress >= 1) return
+    this.isPlaying = true
+    this.emitState()
+  }
+
+  pause(): void {
+    this.isPlaying = false
+    this.emitState()
+  }
+
+  reset(): void {
+    this.isPlaying = false
+    this.progress = 0
+    this.drones.forEach(drone => drone.resetPosition())
+    this.emitState()
+  }
+
+  start(): void {
+    const animate = () => {
+      this.animationId = requestAnimationFrame(animate)
+      const delta = this.clock.getDelta()
+
+      if (this.isPlaying && this.progress < 1) {
+        this.progress = Math.min(this.progress + delta / this.duration, 1)
+        this.drones.forEach(drone => drone.updatePosition(this.progress))
+
+        if (this.progress >= 1) {
+          this.isPlaying = false
+          this.emitState()
+        }
+      }
+
+      this.controls.update()
+      this.renderer.render(this.scene, this.camera)
+    }
+
+    animate()
+  }
+
+  dispose(): void {
+    cancelAnimationFrame(this.animationId)
+    this.drones.forEach(drone => {
+      drone.removeFromScene(this.scene)
+      drone.dispose()
+    })
+  }
+
+  private emitState(): void {
+    this.onStateChange({
+      isPlaying: this.isPlaying,
+      progress: this.progress,
+      duration: this.duration,
+    })
+  }
+}
